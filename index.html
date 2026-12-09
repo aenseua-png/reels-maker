@@ -56,6 +56,12 @@ video{width:100%;border-radius:12px;margin-top:12px;background:#000}
 .out{white-space:pre-wrap;background:#0f1019;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:15px;margin-top:8px}
 .check{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:8px 0}
 .check input{width:20px;height:20px}
+.score{display:flex;gap:16px;align-items:center;margin-top:12px}
+.score .big{font:900 52px/1 "Noto Sans KR",sans-serif;color:var(--acc)}
+.score .big small{font-size:18px;color:var(--mute);font-weight:700}
+.sub{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px;margin-top:12px}
+.sub .m{height:8px;background:#0f1019;border-radius:5px;overflow:hidden}.sub .m i{display:block;height:100%;background:var(--acc2)}
+.sub .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
 details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
 </style>
 </head>
@@ -71,6 +77,13 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
     <div class="drop" id="drop" role="button" tabindex="0">mp3 고르기 (파일 앱)<input type="file" id="audioFile" accept=".mp3,.m4a,.wav,audio/*" hidden></div>
     <p class="hint">mp3는 아이폰 "파일" 앱(iCloud Drive, 다운로드 폴더 등)에 있어야 고를 수 있습니다.</p>
     <p class="hint" id="audioInfo">아직 음원이 없습니다.</p>
+    <div id="rateBox" hidden>
+      <div class="score"><div class="big" id="rateTotal">-<small> / 100</small></div><div><b id="rateLabel"></b><p class="hint" style="margin:2px 0 0">음원을 수치로 분석한 점수입니다. AI가 소리를 직접 듣지는 못합니다.</p></div></div>
+      <div class="sub" id="rateSub"></div>
+      <p class="hint" id="rateFacts"></p>
+      <div class="row" style="margin-top:8px"><button id="hiBtn" style="flex:0 1 auto">추천 구간 적용</button></div>
+      <label>AI 코멘트</label><div class="out" id="rateAI">-</div>
+    </div>
     <div class="row">
       <div><label for="title">곡 제목</label><input type="text" id="title" placeholder="곡 제목 그대로 입력"></div>
       <div><label for="artist">계정명 / 활동명</label><input type="text" id="artist" placeholder="@계정명"></div>
@@ -139,8 +152,9 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
 
   <section class="card">
     <h2><b>6</b>게시글과 해시태그 초안</h2>
-    <p class="hint">곡 정보와 분위기로 만든 틀입니다. 자연스럽게 다듬어 쓰세요.</p>
-    <button id="capBtn">초안 만들기</button>
+    <p class="hint">곡 제목, 분위기, 장르, 가사를 보고 AI가 추천합니다. 무료라서 45초에 한 번만 요청할 수 있고, 막히면 기본 틀로 채웁니다.</p>
+    <button class="main" id="capBtn">AI 추천 받기</button>
+    <p class="hint" id="capStatus"></p>
     <label>① 짧은 버전</label><div class="out" id="cap1">-</div>
     <label>② 감성 버전</label><div class="out" id="cap2">-</div>
     <label>해시태그</label><div class="out" id="tags">-</div>
@@ -219,6 +233,7 @@ hookDrop($('drop'), $('audioFile'), async f => {
     if(!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/,'');
     const [a,b]=range(); if(b>buf.duration){ $('end').value=fmtT(Math.min(buf.duration,a+30)); }
     save(); updLen(); ready();
+    setTimeout(()=>rate(f.name), 50);
   } catch(e){ $('audioInfo').innerHTML = '<span class="err">이 파일을 읽지 못했습니다. mp3, wav, m4a를 시도해 보세요.</span>'; }
 });
 
@@ -406,23 +421,144 @@ $('renderBtn').onclick=async()=>{
   const file=new File([blob], name, {type: blob.type});
   const canShare = navigator.canShare && navigator.canShare({files:[file]});
   $('result').innerHTML=`<video controls playsinline src="${url}"></video>
-    <div class="row" style="margin-top:10px">${canShare?'<button class="main" id="shareBtn">사진에 저장 / 공유</button>':''}<a class="btn" href="${url}" download="${name}">파일로 저장 (${(blob.size/1048576).toFixed(1)}MB)</a></div>
-    <p class="hint">"사진에 저장 / 공유"를 누른 뒤 공유 시트에서 <b>비디오 저장</b>을 고르면 사진 앱에 들어갑니다. 그다음 Business Suite나 인스타그램에서 그 영상을 고르면 됩니다.</p>`
+    <div class="row" style="margin-top:10px">${canShare?'<button class="main" id="shareBtn">인스타로 보내기 / 사진에 저장</button>':''}<a class="btn" href="${url}" download="${name}">파일로 저장 (${(blob.size/1048576).toFixed(1)}MB)</a></div>
+    <p class="hint">버튼을 누르면 게시글 최종본이 먼저 복사됩니다. 공유 시트에서 <b>Instagram</b>을 고르면 릴스 편집 화면으로 바로 넘어가고, 캡션 칸을 길게 눌러 붙여 넣으면 됩니다. 예약하려면 <b>비디오 저장</b>을 고른 뒤 Business Suite에서 올리세요.</p>`
     + (ext==='webm' ? '<p class="warn">이 브라우저는 webm으로만 저장됩니다. 인스타그램용 mp4가 필요하면 Safari에서 다시 만들어 주세요.</p>' : '');
-  if(canShare) $('shareBtn').onclick=async()=>{ try{ await navigator.share({files:[file]}); }catch(e){ if(e.name!=='AbortError') $('status').textContent='공유가 막혔습니다. "파일로 저장"을 눌러 주세요.'; } };
+  if(canShare) $('shareBtn').onclick=async()=>{ const cap=$('final').innerText.trim(); if(cap && cap!=='-'){ try{ navigator.clipboard.writeText(cap).catch(()=>{}); }catch(e){} } try{ await navigator.share({files:[file]}); }catch(e){ if(e.name!=='AbortError') $('status').textContent='공유가 막혔습니다. "파일로 저장"을 눌러 주세요.'; } };
   $('status').textContent='완료. 아래에서 영상을 사진 앱에 저장하세요.'; $('result').scrollIntoView({behavior:'smooth',block:'start'});
 };
 
 /* ---------- 게시글 ---------- */
-$('capBtn').onclick=()=>{
+function templateCaps(){
   const m=MOODS[+$('mood').value], t=$('title').value.trim()||'(곡 제목)', ar=$('artist').value.trim();
   const genre=$('genre').value.trim();
-  const short = `${m[3]} 노래, 「${t}」${ar?" · "+ar:""}`;
-  const emo = `${m[4]}\n그 마음을 노래로 담아 봤어요.\n\n「${t}」${ar?'\n'+ar:''}\n\nAI로 만든 곡입니다.`;
-  const tags = ['#AI음악','#AI작곡','#신곡','#릴스음악', ...m[2].map(x=>'#'+x), ...(genre?genre.split(/[,\s]+/).filter(Boolean).map(x=>'#'+x.replace(/^#/,'')):[])];
-  $('cap1').textContent=short; $('cap2').textContent=emo; $('tags').textContent=[...new Set(tags)].join(' ');
-  $('final').textContent = emo + '\n\n' + [...new Set(tags)].join(' ');
+  return { short:`${m[3]} 노래, 「${t}」${ar?" · "+ar:""}`,
+    emotional:`${m[4]}\n그 마음을 노래로 담아 봤어요.\n\n「${t}」${ar?'\n'+ar:''}\n\nAI로 만든 곡입니다.`,
+    hashtags:['#AI음악','#AI작곡','#신곡','#릴스음악', ...m[2].map(x=>'#'+x), ...(genre?genre.split(/[,\s]+/).filter(Boolean).map(x=>'#'+x.replace(/^#/,'')):[])] };
+}
+function showCaps(c){
+  const tags=[...new Set(c.hashtags.map(x=>'#'+String(x).replace(/^#+/,'').replace(/\s+/g,'')).filter(x=>x.length>1))].slice(0,10);
+  if(!tags.some(x=>/AI/i.test(x))) tags.unshift('#AI음악');
+  $('cap1').textContent=c.short; $('cap2').textContent=c.emotional; $('tags').textContent=tags.join(' ');
+  $('final').textContent=c.emotional+'\n\n'+tags.join(' ');
+}
+const lyricText=()=>$('lyrics').value.replace(/^\s*\[[\d:.]+\]\s*/gm,'').trim().slice(0,1200);
+$('capBtn').onclick=async()=>{
+  const m=MOODS[+$('mood').value], t=$('title').value.trim();
+  if(!t){ $('capStatus').textContent='곡 제목을 먼저 적어 주세요.'; return; }
+  $('capBtn').disabled=true;
+  try{
+    const txt=await ai([
+      {role:'system',content:'너는 AI로 만든 노래를 인스타그램 릴스로 소개하는 한국어 콘텐츠 편집자다. 규칙: 곡 제목과 가사를 바꾸지 않는다. 과장된 홍보, 이모지 남용(최대 1개), "좋아요/댓글/팔로우" 같은 반응 유도를 하지 않는다. 노래 이야기를 올린 사람의 실제 경험이라고 쓰지 않는다. AI 보컬을 본인이 부른 것처럼 쓰지 않는다. 감성 버전 끝에는 "AI로 만든 곡입니다." 한 줄을 넣는다. 첫 문장은 곡의 분위기를 전하며 관심을 끈다. JSON 객체 하나만 출력한다.'},
+      {role:'user',content:`곡 제목: ${t}\n계정명: ${$('artist').value.trim()||'(없음)'}\n분위기: ${m[0]}\n장르: ${$('genre').value.trim()||'(모름)'}\n가사 일부:\n${lyricText()||'(없음)'}\n\n형식: {"short":"1~2줄 짧고 인상적인 게시글","emotional":"3~6줄 감성 게시글","hashtags":["주제·장르·분위기에 맞는 해시태그 6~8개, #AI음악 포함"]}`}
+    ], $('capStatus'), true);
+    const j=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+    if(!j.short||!j.emotional||!Array.isArray(j.hashtags)) throw new Error('형식 오류');
+    showCaps(j); $('capStatus').textContent='AI 추천 완료. 마음에 안 들면 45초 뒤 다시 누르세요. 최종본은 직접 고쳐도 됩니다.';
+  }catch(e){ showCaps(templateCaps()); $('capStatus').textContent='AI 추천을 받지 못해 기본 틀로 채웠습니다 ('+String(e.message).replace(/[<>&]/g,'').slice(0,80)+').'; }
+  finally{ $('capBtn').disabled=false; }
 };
+
+/* ---------- AI (Pollinations 텍스트, 무료 45초 간격) ---------- */
+let aiBusy=Promise.resolve();
+function ai(messages, statusEl, json){
+  const job=aiBusy.then(()=>aiRun(messages,statusEl,json)); aiBusy=job.catch(()=>{}); return job;
+}
+async function aiRun(messages, statusEl, json){
+  for(let attempt=0; attempt<3; attempt++){
+    statusEl.textContent='AI에게 묻는 중…';
+    const body={model:'openai-fast', messages}; if(json) body.response_format={type:'json_object'};
+    let r;
+    try{ r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+    catch(e){ throw new Error('인터넷 연결 확인 필요'); }
+    const t=await r.text();
+    if(r.ok){ try{ return JSON.parse(t).choices[0].message.content.trim(); }catch(e){ throw new Error('응답 형식 오류'); } }
+    const m=t.match(/after (\d+)s/i);
+    if(r.status===402||r.status===429||m){
+      let w=+(m&&m[1])||45;
+      while(w>0){ statusEl.textContent=`무료 사용 간격 때문에 ${w}초 기다린 뒤 자동으로 다시 요청합니다…`; await new Promise(x=>setTimeout(x,1000)); w--; }
+      continue;
+    }
+    throw new Error('AI 응답 오류 '+r.status);
+  }
+  throw new Error('AI가 계속 바쁩니다');
+}
+
+/* ---------- 음원 평가 ---------- */
+let bestStart=null;
+function analyze(b){
+  const sr=b.sampleRate, n=b.length, L=b.getChannelData(0), Rr=b.numberOfChannels>1?b.getChannelData(1):L;
+  const hop=Math.round(sr*0.1), F=Math.floor(n/hop), ms=new Float64Array(F);
+  let peak=0, clip=0, sxy=0, sxx=0, syy=0;
+  for(let f=0; f<F; f++){
+    let acc=0; const o=f*hop;
+    for(let i=o; i<o+hop; i++){
+      const l=L[i], r=Rr[i], v=(l+r)/2; acc+=v*v;
+      const al=l<0?-l:l, ar=r<0?-r:r; if(al>peak) peak=al; if(ar>peak) peak=ar; if(al>=0.999||ar>=0.999) clip++;
+      if((i&3)===0){ sxy+=l*r; sxx+=l*l; syy+=r*r; }
+    }
+    ms[f]=acc/hop;
+  }
+  const db=Array.from(ms, v=>10*Math.log10(v+1e-12));
+  // 대략적 LUFS (K-가중 없음): 절대 게이트 -70, 상대 게이트 -10
+  let g=[]; for(let f=0;f<F;f++) if(db[f]>-70) g.push(ms[f]);
+  let mean=g.reduce((x,y)=>x+y,0)/Math.max(1,g.length); const rel=10*Math.log10(mean+1e-12)-10;
+  g=[]; for(let f=0;f<F;f++) if(db[f]>rel) g.push(ms[f]);
+  mean=g.reduce((x,y)=>x+y,0)/Math.max(1,g.length);
+  const lufs=10*Math.log10(mean+1e-12)-0.691+3.01;
+  const peakDb=20*Math.log10(peak+1e-12), crest=peakDb-(10*Math.log10(mean+1e-12)+3.01);
+  let lead=0; while(lead<F && db[lead]<-50) lead++;
+  let tail=0; while(tail<F && db[F-1-tail]<-50) tail++;
+  // 1초 평균
+  const sm=db.map((_,f)=>{ let s=0,c=0; for(let k=Math.max(0,f-5);k<Math.min(F,f+5);k++){s+=ms[k];c++;} return 10*Math.log10(s/c+1e-12); });
+  const act=sm.filter(v=>v>-50).sort((x,y)=>x-y), pct=q=>act.length?act[Math.min(act.length-1,Math.floor(q*act.length))]:-60;
+  const loud=pct(0.8); let hook=sm.findIndex(v=>v>=loud-3); hook=hook<0?F:hook;
+  const movement=pct(0.9)-pct(0.2);
+  // 에너지가 가장 큰 구간 (30초 또는 곡 길이)
+  const win=Math.min(F, 300), pre=new Float64Array(F+1); for(let f=0;f<F;f++) pre[f+1]=pre[f]+ms[f];
+  let bi=0,bv=-1; for(let f=0;f+win<=F;f++){ const v=pre[f+win]-pre[f]; if(v>bv){bv=v;bi=f;} }
+  const corr = b.numberOfChannels>1 ? sxy/Math.sqrt(sxx*syy+1e-12) : 1;
+  // 템포 추정
+  const fh=512, E=Math.floor(Math.min(n, sr*60)/fh), env=new Float32Array(E); let prev=0;
+  const s0=Math.max(0, Math.floor(bi*hop)); 
+  for(let e=0;e<E;e++){ let a=0; const o=s0+e*fh; if(o+fh>n) break; for(let i=o;i<o+fh;i++){ const v=L[i]; a+=v*v; } const d=a-prev; env[e]=d>0?d:0; prev=a; }
+  const fps=sr/fh; let bestLag=0, bestC=-1;
+  for(let bpm=70; bpm<=180; bpm+=0.5){ const lag=fps*60/bpm; const li=Math.floor(lag), fr=lag-li; let c=0; for(let e=0;e+li+1<E;e++) c+=env[e]*(env[e+li]*(1-fr)+env[e+li+1]*fr); c/=Math.max(1,E-li); if(c>bestC){bestC=c;bestLag=bpm;} }
+  return {dur:b.duration, lufs, peakDb, clip, crest, lead:lead*0.1, tail:tail*0.1, hook:hook*0.1, movement, corr, mono:b.numberOfChannels<2||corr>0.98, best:bi*0.1, bpm:bestLag};
+}
+function scoreOf(a){
+  const cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const dist=(v,lo,hi)=>v<lo?lo-v:v>hi?v-hi:0;
+  const items=[
+    ['음량', 20, cl(20-3*dist(a.lufs,-14,-8),0,20), `약 ${a.lufs.toFixed(1)} LUFS`],
+    ['클리핑·피크', 15, cl(15-(a.clip>10?Math.log10(a.clip)*4:0)-(a.peakDb>-0.1?3:0),0,15), a.clip>10?`깨짐 의심 ${a.clip}곳`:`최대 ${a.peakDb.toFixed(1)} dB`],
+    ['다이내믹', 15, cl(15-2*dist(a.crest,8,14),0,15), `피크 대비 ${a.crest.toFixed(1)} dB`],
+    ['도입 속도', 20, a.hook<=3?20:a.hook<=8?16:a.hook<=15?10:a.hook<=25?5:2, `본격 시작 ${fmtT(a.hook)}`],
+    ['앞뒤 무음', 10, cl(10-4*Math.max(0,a.lead-0.5)-Math.max(0,a.tail-3),0,10), `앞 ${a.lead.toFixed(1)}초 · 뒤 ${a.tail.toFixed(1)}초`],
+    ['스테레오', 10, a.mono?5:a.corr<0.1?3:10, a.mono?'모노에 가까움':`좌우 상관 ${a.corr.toFixed(2)}`],
+    ['곡 구성 변화', 10, cl(10-4*dist(a.movement,3,12),0,10), `세기 변화 ${a.movement.toFixed(1)} dB`],
+  ];
+  return {items, total:Math.round(items.reduce((s,x)=>s+x[2],0))};
+}
+async function rate(fname){
+  if(!buf) return;
+  $('rateBox').hidden=false; $('rateTotal').firstChild.textContent='…'; $('rateAI').textContent='분석 중…';
+  await new Promise(r=>setTimeout(r,30));
+  const a=analyze(buf), s=scoreOf(a); bestStart=a.best;
+  $('rateTotal').firstChild.textContent=s.total;
+  $('rateLabel').textContent = s.total>=85?'바로 올려도 좋은 상태':s.total>=70?'괜찮음, 몇 가지만 손보면 좋음':s.total>=55?'손볼 곳이 보임':'업로드 전 수정 권장';
+  $('rateSub').innerHTML=s.items.map(x=>`<span>${x[0]}</span><span class="m"><i style="width:${(x[2]/x[1]*100).toFixed(0)}%"></i></span><span class="v">${Math.round(x[2])}/${x[1]}</span>`).join('');
+  $('rateFacts').textContent=s.items.map(x=>x[0]+': '+x[3]).join(' · ')+` · 템포 추정 약 ${Math.round(a.bpm)} BPM · 에너지가 가장 큰 구간 ${fmtT(a.best)}부터`;
+  $('hiBtn').textContent=`추천 구간 적용 (${fmtT(a.best)}부터)`;
+  try{
+    const txt=await ai([
+      {role:'system',content:'너는 냉정하고 솔직한 음악 프로듀서다. 너는 이 곡을 듣지 못했고, 브라우저가 측정한 수치와 가사만 볼 수 있다. 들은 척하지 말고, 보컬·악기·멜로디처럼 수치로 알 수 없는 것은 단정하지 마라. 한국어로 5줄 이내, 각 줄은 "· "로 시작. 강점 1개, 약점 1~2개, 릴스용 구간 조언 1개, 개선 팁 1개.'},
+      {role:'user',content:`곡 제목: ${$('title').value.trim()||fname}\n측정 점수: ${s.total}/100\n${s.items.map(x=>`${x[0]} ${Math.round(x[2])}/${x[1]} (${x[3]})`).join('\n')}\n곡 길이 ${fmtT(a.dur)}, 템포 추정 ${Math.round(a.bpm)} BPM, 가장 센 30초 구간 ${fmtT(a.best)}부터\n가사:\n${lyricText()||'(아직 입력 안 함)'}`}
+    ], $('rateAI'));
+    $('rateAI').textContent=txt;
+  }catch(e){ $('rateAI').textContent='AI 코멘트를 받지 못했습니다 ('+e.message+'). 점수와 수치는 위에 그대로 있습니다.'; }
+}
+$('hiBtn').onclick=()=>{ if(bestStart==null||!buf) return; const [a,b]=range(); const len=b-a; $('start').value=fmtT(bestStart); $('end').value=fmtT(Math.min(buf.duration,bestStart+len)); save(); updLen(); draw(0); };
 $('copyBtn').onclick=async()=>{ try{ await navigator.clipboard.writeText($('final').innerText); $('copyBtn').textContent='복사됨'; setTimeout(()=>$('copyBtn').textContent='최종본 복사',1500);}catch(e){ $('copyBtn').textContent='복사 실패: 직접 선택해 복사하세요'; } };
 
 document.fonts.ready.then(()=>{ draw(0); drawWave(); });
