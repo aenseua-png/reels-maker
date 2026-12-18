@@ -596,6 +596,19 @@ $('capBtn').onclick=async()=>{
 
 /* ---------- 한번에 제작 / 초기화 ---------- */
 let autoRunning=false;
+const MOOD_KEYS=[
+  ['새벽','밤','잠','혼자','외로','쓸쓸','어둠','달','별','고요'],
+  ['이별','안녕','그리','눈물','떠나','기억','추억','미련','잊','보고 싶'],
+  ['사랑','설레','좋아','봄','꽃','두근','너와','고백','웃','첫'],
+  ['괜찮','위로','쉬어','힘들','버텨','따뜻','토닥','오늘도','지친','품'],
+  ['여름','바다','파도','햇살','하늘','바람','청량','태양','휴가','파란'],
+  ['꿈','환상','구름','우주','신비','몽환','하늘 위','비밀','마법','은하'],
+  ['불','달려','뜨겁','폭군','전쟁','분노','싸움','강렬','심장','질주']];
+function guessMood(){
+  const t=($('title').value+' '+lyricText()); let best=-1,bs=0;
+  MOOD_KEYS.forEach((ks,i)=>{ const sc=ks.reduce((a,k)=>a+(t.split(k).length-1),0); if(sc>bs){bs=sc;best=i;} });
+  return best;
+}
 function alog(t, replace){ const l=$('autoLog'); l.hidden=false; if(replace){ const a=l.textContent.split('\n'); a[a.length-1]=t; l.textContent=a.join('\n'); } else l.textContent+=(l.textContent?'\n':'')+t; }
 $('autoBtn').onclick=async()=>{
   if(autoRunning) return;
@@ -617,17 +630,19 @@ $('autoBtn').onclick=async()=>{
         {role:'user',content:`곡 제목: ${$('title').value.trim()}\n계정명: ${$('artist').value.trim()||'(없음)'}\n장르: ${$('genre').value.trim()||'(모름)'}\n가사:\n${lyricText()||'(없음, 제목으로 추측)'}\n\n분위기 번호 목록: ${moods}\n형식: {"mood":번호,"image_prompt":"곡에 어울리는 세로 9:16 배경 그림 영어 프롬프트, 사람 얼굴 클로즈업과 글자는 넣지 말 것, 40단어 이내","hook":"영상 상단에 띄울 한국어 홍보 문구 15자 이내","short":"1~2줄 짧은 게시글","emotional":"3~6줄 감성 게시글","hashtags":["6~8개, #AI음악 포함"]}`}
       ], {set textContent(v){ alog('… '+v, true); }}, true);
       plan=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
-    }catch(e){ alog('! AI 기획 실패, 기본 틀로 진행 ('+e.message+')', true); }
+    }catch(e){ alog('! 무료 AI가 응답하지 않아 가사·제목 키워드로 기획합니다', true); }
     if(plan && Number.isInteger(+plan.mood) && MOODS[+plan.mood]) $('mood').value=String(+plan.mood);
+    else { const g=guessMood(); if(g>=0) $('mood').value=String(g); }
     if(plan && plan.image_prompt) $('prompt').value=String(plan.image_prompt).slice(0,400)+', vertical composition, no text, no letters, no watermark'; else suggest();
     if(plan && plan.hook && !$('hook').value.trim()) $('hook').value=String(plan.hook).slice(0,30);
     if(plan && plan.short && plan.emotional && Array.isArray(plan.hashtags)) showCaps(plan); else showCaps(templateCaps());
     save();
-    if(plan) alog(`✓ 기획: 분위기 "${MOODS[+$('mood').value][0]}", 게시글·해시태그 완성`, true);
+    alog(`✓ 기획: 분위기 "${MOODS[+$('mood').value][0]}", 게시글·해시태그 ${plan?'AI 작성':'기본 틀'}`, true);
+    alog('… 그림 준비');
     // 3. 그림
     let ok=false;
     for(let i=0;i<3&&!ok;i++){
-      while(Date.now()<cooldownUntil){ alog(`… 그림 생성 대기 ${Math.ceil((cooldownUntil-Date.now())/1000)}초`, i>0||true); await new Promise(r=>setTimeout(r,1000)); }
+      while(Date.now()<cooldownUntil){ alog(`… 그림 생성 대기 ${Math.ceil((cooldownUntil-Date.now())/1000)}초`, true); await new Promise(r=>setTimeout(r,1000)); }
       alog('… 그림 만드는 중 (10~40초)', true);
       const n=imgs.length; await $('genBtn').onclick(); ok=imgs.length>n;
       if(!ok) await new Promise(r=>setTimeout(r,1500));
