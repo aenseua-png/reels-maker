@@ -56,6 +56,12 @@ video{width:100%;border-radius:12px;margin-top:12px;background:#000}
 .out{white-space:pre-wrap;background:#0f1019;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:15px;margin-top:8px}
 .check{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);margin:8px 0}
 .check input{width:20px;height:20px}
+.score{display:flex;gap:16px;align-items:center;margin-top:12px}
+.score .big{font:900 52px/1 "Noto Sans KR",sans-serif;color:var(--acc)}
+.score .big small{font-size:18px;color:var(--mute);font-weight:700}
+.sub{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px;margin-top:12px}
+.sub .m{height:8px;background:#0f1019;border-radius:5px;overflow:hidden}.sub .m i{display:block;height:100%;background:var(--acc2)}
+.sub .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mute)}
 details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
 </style>
 </head>
@@ -71,6 +77,19 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
     <div class="drop" id="drop" role="button" tabindex="0">mp3 고르기 (파일 앱)<input type="file" id="audioFile" accept=".mp3,.m4a,.wav,audio/*" hidden></div>
     <p class="hint">mp3는 아이폰 "파일" 앱(iCloud Drive, 다운로드 폴더 등)에 있어야 고를 수 있습니다.</p>
     <p class="hint" id="audioInfo">아직 음원이 없습니다.</p>
+    <div class="row" style="margin-top:12px">
+      <button class="main" id="autoBtn" style="flex:2 1 200px;min-height:52px;font-size:17px">AI로 한번에 제작</button>
+      <button id="resetBtn" style="flex:1 1 100px">초기화</button>
+    </div>
+    <div class="out" id="autoLog" hidden></div>
+    <p class="hint">mp3를 고르고 누르면 구간 선택 → 분위기·그림 프롬프트·게시글 → 그림 생성 → 영상 제작까지 자동으로 합니다. 무료 AI 간격 때문에 2~3분 정도 걸립니다. 인스타 게시는 마지막에 한 번 더 확인을 받습니다.</p>
+    <div id="rateBox" hidden>
+      <div class="score"><div class="big" id="rateTotal">-<small> / 100</small></div><div><b id="rateLabel"></b><p class="hint" style="margin:2px 0 0">음원을 수치로 분석한 점수입니다. AI가 소리를 직접 듣지는 못합니다.</p></div></div>
+      <div class="sub" id="rateSub"></div>
+      <p class="hint" id="rateFacts"></p>
+      <div class="row" style="margin-top:8px"><button id="hiBtn" style="flex:0 1 auto">추천 구간 적용</button></div>
+      <label>AI 코멘트</label><div class="out" id="rateAI">-</div>
+    </div>
     <div class="row">
       <div><label for="title">곡 제목</label><input type="text" id="title" placeholder="곡 제목 그대로 입력"></div>
       <div><label for="artist">계정명 / 활동명</label><input type="text" id="artist" placeholder="@계정명"></div>
@@ -139,8 +158,9 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
 
   <section class="card">
     <h2><b>6</b>게시글과 해시태그 초안</h2>
-    <p class="hint">곡 정보와 분위기로 만든 틀입니다. 자연스럽게 다듬어 쓰세요.</p>
-    <button id="capBtn">초안 만들기</button>
+    <p class="hint">곡 제목, 분위기, 장르, 가사를 보고 AI가 추천합니다. 무료라서 45초에 한 번만 요청할 수 있고, 막히면 기본 틀로 채웁니다.</p>
+    <button class="main" id="capBtn">AI 추천 받기</button>
+    <p class="hint" id="capStatus"></p>
     <label>① 짧은 버전</label><div class="out" id="cap1">-</div>
     <label>② 감성 버전</label><div class="out" id="cap2">-</div>
     <label>해시태그</label><div class="out" id="tags">-</div>
@@ -148,6 +168,33 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--mute);font-size:14px}
     <div class="row" style="margin-top:10px"><button id="copyBtn" style="flex:0 1 auto">최종본 복사</button></div>
     <details><summary>올리기 전 확인할 것</summary>
       <p class="hint">· 인스타그램 게시 화면의 "고급 설정"에서 AI 정보 표시를 켜는 것을 권장합니다 (사실적인 AI 콘텐츠는 표시 대상).<br>· 음원 생성 서비스의 상업적 이용 조건(유료 플랜 여부)을 확인하세요.<br>· Pollinations 그림은 무료 서비스 약관을 따르며, 로고가 보이면 직접 만든 그림으로 바꾸는 것도 방법입니다.<br>· 예약: Meta Business Suite 앱 → 하단 + (만들기) → 릴스 → 저장한 영상 선택 → 게시글 붙여넣기 → "예약" → 날짜·시간 선택.</p>
+    </details>
+  </section>
+
+  <section class="card" id="igCard">
+    <h2><b>7</b>인스타에 바로 게시</h2>
+    <p class="hint" id="igWho">아직 연결되지 않았습니다. 아래 "연결 설정"을 먼저 해 주세요.</p>
+    <label class="check"><input type="checkbox" id="igFeed" checked> 프로필 피드에도 표시</label>
+    <p class="hint">캡션은 6번의 "복사용 최종본"이 그대로 들어갑니다. 게시하면 되돌릴 수 없으니 영상과 캡션을 먼저 확인하세요.</p>
+    <button class="main" id="igBtn" disabled>영상을 만든 뒤 게시할 수 있습니다</button>
+    <div id="igConfirm" hidden style="margin-top:10px">
+      <p class="warn" id="igConfirmText"></p>
+      <div class="row"><button id="igNo">취소</button><button class="main" id="igYes">게시하기</button></div>
+    </div>
+    <div class="out" id="igLog" hidden></div>
+    <details id="igSetup"><summary>연결 설정</summary>
+      <label for="igToken">Instagram 게시 토큰</label>
+      <input type="password" id="igToken" autocomplete="off" placeholder="IGAA… 또는 EAA…로 시작하는 긴 값">
+      <p class="hint">Instagram 로그인 방식(IGAA…)과 페이스북 방식(EAA…, Codex로 만든 System User 토큰 등) 둘 다 쓸 수 있습니다.</p>
+      <label for="igId">Instagram 계정 ID (EAA 토큰에서 자동으로 못 찾을 때만)</label>
+      <input type="text" id="igId" inputmode="numeric" placeholder="1784…로 시작하는 숫자, 보통 비워 두세요">
+      <label for="ghToken">GitHub 토큰 (영상을 잠깐 올려 둘 곳)</label>
+      <input type="password" id="ghToken" autocomplete="off" placeholder="github_pat_로 시작하는 값">
+      <label for="ghRepo">GitHub 저장소</label>
+      <input type="text" id="ghRepo" value="aenseua-png/reels-maker">
+      <div class="row" style="margin-top:10px"><button id="igSave">저장하고 연결 확인</button><button id="igForget">이 폰에서 지우기</button></div>
+      <p class="hint">토큰은 이 폰의 Safari 안에만 저장되고 다른 곳으로 보내지 않습니다 (Instagram과 GitHub에만 사용).</p>
+      <p class="hint"><b>게시 순서:</b> 만든 영상을 GitHub 저장소의 media 폴더에 잠깐 올림 → 공개 주소가 열릴 때까지 대기(1~2분) → Instagram이 그 주소에서 영상을 가져가 릴스로 게시 → 게시가 끝나면 GitHub에서 영상 삭제. Instagram API는 영상을 공개 주소로만 받기 때문에 이 과정이 필요합니다.</p>
     </details>
   </section>
 </div>
@@ -219,6 +266,7 @@ hookDrop($('drop'), $('audioFile'), async f => {
     if(!$('title').value) $('title').value = f.name.replace(/\.[^.]+$/,'');
     const [a,b]=range(); if(b>buf.duration){ $('end').value=fmtT(Math.min(buf.duration,a+30)); }
     save(); updLen(); ready();
+    setTimeout(()=>rate(f.name), 50);
   } catch(e){ $('audioInfo').innerHTML = '<span class="err">이 파일을 읽지 못했습니다. mp3, wav, m4a를 시도해 보세요.</span>'; }
 });
 
@@ -404,25 +452,324 @@ $('renderBtn').onclick=async()=>{
   const url=URL.createObjectURL(blob); const [a,b]=range();
   const name=`${($('title').value||'reels').replace(/[\\/:*?"<>|]/g,'')}_${fmtT(a).replace(':','m')}-${fmtT(b).replace(':','m')}.${ext}`;
   const file=new File([blob], name, {type: blob.type});
+  lastVideo={blob,name,ext}; igReady();
   const canShare = navigator.canShare && navigator.canShare({files:[file]});
   $('result').innerHTML=`<video controls playsinline src="${url}"></video>
-    <div class="row" style="margin-top:10px">${canShare?'<button class="main" id="shareBtn">사진에 저장 / 공유</button>':''}<a class="btn" href="${url}" download="${name}">파일로 저장 (${(blob.size/1048576).toFixed(1)}MB)</a></div>
-    <p class="hint">"사진에 저장 / 공유"를 누른 뒤 공유 시트에서 <b>비디오 저장</b>을 고르면 사진 앱에 들어갑니다. 그다음 Business Suite나 인스타그램에서 그 영상을 고르면 됩니다.</p>`
+    <div class="row" style="margin-top:10px">${canShare?'<button class="main" id="shareBtn">인스타로 보내기 / 사진에 저장</button>':''}<a class="btn" href="${url}" download="${name}">파일로 저장 (${(blob.size/1048576).toFixed(1)}MB)</a></div>
+    <p class="hint">버튼을 누르면 게시글 최종본이 먼저 복사됩니다. 공유 시트에서 <b>Instagram</b>을 고르면 릴스 편집 화면으로 바로 넘어가고, 캡션 칸을 길게 눌러 붙여 넣으면 됩니다. 예약하려면 <b>비디오 저장</b>을 고른 뒤 Business Suite에서 올리세요.</p>`
     + (ext==='webm' ? '<p class="warn">이 브라우저는 webm으로만 저장됩니다. 인스타그램용 mp4가 필요하면 Safari에서 다시 만들어 주세요.</p>' : '');
-  if(canShare) $('shareBtn').onclick=async()=>{ try{ await navigator.share({files:[file]}); }catch(e){ if(e.name!=='AbortError') $('status').textContent='공유가 막혔습니다. "파일로 저장"을 눌러 주세요.'; } };
+  if(canShare) $('shareBtn').onclick=async()=>{ const cap=($('final').innerText??$('final').textContent).trim(); if(cap && cap!=='-'){ try{ navigator.clipboard.writeText(cap).catch(()=>{}); }catch(e){} } try{ await navigator.share({files:[file]}); }catch(e){ if(e.name!=='AbortError') $('status').textContent='공유가 막혔습니다. "파일로 저장"을 눌러 주세요.'; } };
   $('status').textContent='완료. 아래에서 영상을 사진 앱에 저장하세요.'; $('result').scrollIntoView({behavior:'smooth',block:'start'});
 };
 
+/* ---------- 인스타 직접 게시 ---------- */
+let lastVideo=null;
+const isFB=()=>LS('igToken').startsWith('EAA');
+const igBase=()=>isFB()?'https://graph.facebook.com':'https://graph.instagram.com';
+const LS=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k)||''; if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return ''; } };
+$('igToken').value=LS('igToken'); $('igId').value=LS('igId'); $('ghToken').value=LS('ghToken'); if(LS('ghRepo')) $('ghRepo').value=LS('ghRepo');
+let igUser=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function log(t){ const l=$('igLog'); l.hidden=false; l.textContent+=(l.textContent?'\n':'')+t; }
+async function igGet(path, params={}){
+  const q=new URLSearchParams({...params, access_token:LS('igToken')});
+  const r=await fetch(`${igBase()}/${path}?${q}`); const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error) throw new Error((j.error&&j.error.message)||('Instagram 오류 '+r.status)); return j;
+}
+async function igPost(path, params){
+  const r=await fetch(`${igBase()}/${path}`,{method:'POST',body:new URLSearchParams({...params, access_token:LS('igToken')})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||j.error) throw new Error((j.error&&(j.error.error_user_msg||j.error.message))||('Instagram 오류 '+r.status)); return j;
+}
+async function igConnect(){
+  if(!LS('igToken')){ igUser=null; igReady(); return; }
+  $('igWho').textContent='연결 확인 중…';
+  try{
+    // 7일 넘게 지난 토큰은 연장 (60일 유효, 발급 24시간 뒤부터 가능)
+    const last=+LS('igRefreshed')||0;
+    if(!isFB() && Date.now()-last>7*864e5){
+      try{ const j=await igGet('refresh_access_token',{grant_type:'ig_refresh_token'}); if(j.access_token){ LS('igToken',j.access_token); $('igToken').value=j.access_token; } LS('igRefreshed',String(Date.now())); }catch(e){ if(!last) LS('igRefreshed',String(Date.now()-6*864e5)); }
+    }
+    if(isFB()){
+      let id=LS('igId'), name='';
+      if(!id){
+        const pg=await igGet('me/accounts',{fields:'name,instagram_business_account{id,username}'}).catch(()=>({data:[]}));
+        const hit=(pg.data||[]).find(x=>x.instagram_business_account);
+        if(hit){ id=hit.instagram_business_account.id; name=hit.instagram_business_account.username; }
+      }
+      if(!id) throw new Error('이 토큰으로 연결된 Instagram 계정을 찾지 못했습니다. 아래 "Instagram 계정 ID" 칸에 숫자 ID를 넣어 주세요.');
+      if(!name) name=(await igGet(id,{fields:'username'})).username;
+      igUser={id, name, type:'BUSINESS'};
+    } else {
+      const me=await igGet('me',{fields:'user_id,username,account_type'});
+      igUser={id:me.user_id||me.id, name:me.username, type:me.account_type};
+    }
+    $('igWho').textContent=`@${igUser.name} 계정에 연결됨 (${igUser.type==='BUSINESS'?'비즈니스':igUser.type==='MEDIA_CREATOR'?'크리에이터':igUser.type||'계정'})`+(LS('ghToken')?'':' · GitHub 토큰이 아직 없습니다');
+  }catch(e){
+    igUser=null;
+    $('igWho').innerHTML='<span class="err">연결 실패: '+String(e.message).replace(/[<>&]/g,'').slice(0,160)+'</span>'+(e.name==='TypeError'?' (브라우저가 Instagram 서버 접속을 막았을 수 있습니다)':/does not exist|missing permissions/i.test(e.message)&&LS('igId')?' → 계정 ID 칸의 숫자가 Instagram 계정 ID가 아닌 것 같습니다. 칸을 비우고 다시 저장해 보세요.':'');
+  }
+  igReady();
+}
+function igReady(){
+  const ok=igUser && LS('ghToken') && lastVideo && lastVideo.ext==='mp4';
+  $('igBtn').disabled=!ok;
+  $('igBtn').textContent = !igUser?'연결 설정을 먼저 해 주세요' : !LS('ghToken')?'GitHub 토큰을 넣어 주세요' : !lastVideo?'영상을 만든 뒤 게시할 수 있습니다' : lastVideo.ext!=='mp4'?'mp4 영상만 게시할 수 있습니다' : `@${igUser.name}에 릴스 게시`;
+}
+$('igSave').onclick=()=>{ LS('igToken',$('igToken').value.trim()||null); LS('igId',$('igId').value.trim()||null); LS('ghToken',$('ghToken').value.trim()||null); LS('ghRepo',$('ghRepo').value.trim()); LS('igRefreshed',null); igConnect(); };
+$('igForget').onclick=()=>{ ['igToken','ghToken','igRefreshed','igId'].forEach(k=>LS(k,null)); $('igToken').value=''; $('igId').value=''; $('ghToken').value=''; igUser=null; $('igWho').textContent='이 폰에서 토큰을 지웠습니다.'; igReady(); };
+$('igBtn').onclick=()=>{
+  const cap=($('final').innerText??$('final').textContent).trim();
+  $('igConfirmText').textContent=`@${igUser.name} 계정에 릴스를 게시합니다 (${$('igFeed').checked?'피드에도 표시':'릴스 탭에만'}). 캡션: ${cap&&cap!=='-'?cap.slice(0,60)+(cap.length>60?'…':''):'(없음)'} 게시 후에는 인스타 앱에서만 지울 수 있습니다.`;
+  $('igConfirm').hidden=false; $('igConfirm').scrollIntoView({behavior:'smooth',block:'center'});
+};
+$('igNo').onclick=()=>{ $('igConfirm').hidden=true; };
+const b64=blob=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=rej; fr.readAsDataURL(blob); });
+async function gh(method, path, body){
+  const r=await fetch(`https://api.github.com/repos/${LS('ghRepo')||$('ghRepo').value}/${path}`,{method, headers:{Authorization:'Bearer '+LS('ghToken'),Accept:'application/vnd.github+json'}, body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error('GitHub '+r.status+': '+(j.message||'')); return j;
+}
+$('igYes').onclick=async()=>{
+  $('igConfirm').hidden=true; $('igBtn').disabled=true; $('igLog').textContent='';
+  let lock=null; try{ lock=await navigator.wakeLock?.request('screen'); }catch(e){}
+  const repo=LS('ghRepo')||$('ghRepo').value, [owner,name]=repo.split('/');
+  const fname=`media/${Date.now()}.mp4`; let sha=null;
+  try{
+    if(lastVideo.blob.size>90*1048576) throw new Error('영상이 90MB를 넘어 GitHub에 올릴 수 없습니다. 구간을 줄여 주세요.');
+    log('1/5 영상을 GitHub에 올리는 중… ('+(lastVideo.blob.size/1048576).toFixed(1)+'MB)');
+    const up=await gh('PUT',`contents/${fname}`,{message:'Temporary reel upload',content:await b64(lastVideo.blob),branch:'gh-pages'});
+    sha=up.content&&up.content.sha;
+    const url=`https://${owner.toLowerCase()}.github.io/${name}/${fname}`;
+    log('2/5 공개 주소가 열리기를 기다리는 중… (보통 1~2분)');
+    let live=false; for(let i=0;i<40&&!live;i++){ await sleep(8000); try{ const r=await fetch(url+'?t='+Date.now(),{method:'HEAD',cache:'no-store'}); live=r.ok; }catch(e){} }
+    if(!live) throw new Error('5분이 지나도 공개 주소가 열리지 않았습니다. GitHub Pages 설정을 확인해 주세요.');
+    log('3/5 Instagram에 릴스 만들기 요청…');
+    const cap=($('final').innerText??$('final').textContent).trim();
+    const c=await igPost(`${igUser.id}/media`,{media_type:'REELS',video_url:url,caption:cap&&cap!=='-'?cap:'',share_to_feed:String($('igFeed').checked)});
+    log('4/5 Instagram이 영상을 처리하는 중… (1~5분)');
+    let st=''; for(let i=0;i<40;i++){ await sleep(i<4?10000:15000); const j=await igGet(c.id,{fields:'status_code,status'}); st=j.status_code; if(st==='FINISHED') break; if(st==='ERROR'||st==='EXPIRED') throw new Error('Instagram 처리 실패: '+(j.status||st)); }
+    if(st!=='FINISHED') throw new Error('Instagram 처리가 10분 안에 끝나지 않았습니다. 잠시 뒤 인스타 앱을 확인해 주세요.');
+    log('5/5 게시 중…');
+    const pub=await igPost(`${igUser.id}/media_publish`,{creation_id:c.id});
+    let link=''; try{ link=(await igGet(pub.id,{fields:'permalink'})).permalink||''; }catch(e){}
+    log('게시 완료! '+(link||'인스타 앱에서 확인하세요.'));
+    if(link){ const a=document.createElement('a'); a.href=link; a.target='_blank'; a.rel='noopener'; a.className='btn'; a.style.marginTop='10px'; a.textContent='인스타에서 보기'; $('igLog').after(a); }
+  }catch(e){ log('중단: '+e.message); }
+  finally{
+    if(sha){ try{ await gh('DELETE',`contents/${fname}`,{message:'Remove temporary reel upload',sha,branch:'gh-pages'}); log('GitHub에 올렸던 임시 영상을 지웠습니다.'); }catch(e){ log('임시 영상 삭제 실패: GitHub 저장소 media 폴더에서 직접 지워 주세요.'); } }
+    try{ lock&&lock.release(); }catch(e){}
+    igReady();
+  }
+};
+igConnect();
+
 /* ---------- 게시글 ---------- */
-$('capBtn').onclick=()=>{
+function templateCaps(){
   const m=MOODS[+$('mood').value], t=$('title').value.trim()||'(곡 제목)', ar=$('artist').value.trim();
   const genre=$('genre').value.trim();
-  const short = `${m[3]} 노래, 「${t}」${ar?" · "+ar:""}`;
-  const emo = `${m[4]}\n그 마음을 노래로 담아 봤어요.\n\n「${t}」${ar?'\n'+ar:''}\n\nAI로 만든 곡입니다.`;
-  const tags = ['#AI음악','#AI작곡','#신곡','#릴스음악', ...m[2].map(x=>'#'+x), ...(genre?genre.split(/[,\s]+/).filter(Boolean).map(x=>'#'+x.replace(/^#/,'')):[])];
-  $('cap1').textContent=short; $('cap2').textContent=emo; $('tags').textContent=[...new Set(tags)].join(' ');
-  $('final').textContent = emo + '\n\n' + [...new Set(tags)].join(' ');
+  return { short:`${m[3]} 노래, 「${t}」${ar?" · "+ar:""}`,
+    emotional:`${m[4]}\n그 마음을 노래로 담아 봤어요.\n\n「${t}」${ar?'\n'+ar:''}\n\nAI로 만든 곡입니다.`,
+    hashtags:['#AI음악','#AI작곡','#신곡','#릴스음악', ...m[2].map(x=>'#'+x), ...(genre?genre.split(/[,\s]+/).filter(Boolean).map(x=>'#'+x.replace(/^#/,'')):[])] };
+}
+function showCaps(c){
+  const tags=[...new Set(c.hashtags.map(x=>'#'+String(x).replace(/^#+/,'').replace(/\s+/g,'')).filter(x=>x.length>1))].slice(0,10);
+  if(!tags.some(x=>/AI/i.test(x))) tags.unshift('#AI음악');
+  $('cap1').textContent=c.short; $('cap2').textContent=c.emotional; $('tags').textContent=tags.join(' ');
+  $('final').textContent=c.emotional+'\n\n'+tags.join(' ');
+}
+const lyricText=()=>$('lyrics').value.replace(/^\s*\[[\d:.]+\]\s*/gm,'').trim().slice(0,1200);
+$('capBtn').onclick=async()=>{
+  const m=MOODS[+$('mood').value], t=$('title').value.trim();
+  if(!t){ $('capStatus').textContent='곡 제목을 먼저 적어 주세요.'; return; }
+  $('capBtn').disabled=true;
+  try{
+    const txt=await ai([
+      {role:'system',content:'너는 AI로 만든 노래를 인스타그램 릴스로 소개하는 한국어 콘텐츠 편집자다. 규칙: 곡 제목과 가사를 바꾸지 않는다. 과장된 홍보, 이모지 남용(최대 1개), "좋아요/댓글/팔로우" 같은 반응 유도를 하지 않는다. 노래 이야기를 올린 사람의 실제 경험이라고 쓰지 않는다. AI 보컬을 본인이 부른 것처럼 쓰지 않는다. 감성 버전 끝에는 "AI로 만든 곡입니다." 한 줄을 넣는다. 첫 문장은 곡의 분위기를 전하며 관심을 끈다. JSON 객체 하나만 출력한다.'},
+      {role:'user',content:`곡 제목: ${t}\n계정명: ${$('artist').value.trim()||'(없음)'}\n분위기: ${m[0]}\n장르: ${$('genre').value.trim()||'(모름)'}\n가사 일부:\n${lyricText()||'(없음)'}\n\n형식: {"short":"1~2줄 짧고 인상적인 게시글","emotional":"3~6줄 감성 게시글","hashtags":["주제·장르·분위기에 맞는 해시태그 6~8개, #AI음악 포함"]}`}
+    ], $('capStatus'), true);
+    const j=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+    if(!j.short||!j.emotional||!Array.isArray(j.hashtags)) throw new Error('형식 오류');
+    showCaps(j); $('capStatus').textContent='AI 추천 완료. 마음에 안 들면 45초 뒤 다시 누르세요. 최종본은 직접 고쳐도 됩니다.';
+  }catch(e){ showCaps(templateCaps()); $('capStatus').textContent='AI 추천을 받지 못해 기본 틀로 채웠습니다 ('+String(e.message).replace(/[<>&]/g,'').slice(0,80)+').'; }
+  finally{ $('capBtn').disabled=false; }
 };
+
+/* ---------- 한번에 제작 / 초기화 ---------- */
+let autoRunning=false;
+const MOOD_KEYS=[
+  ['새벽','밤','잠','혼자','외로','쓸쓸','어둠','달','별','고요'],
+  ['이별','안녕','그리','눈물','떠나','기억','추억','미련','잊','보고 싶'],
+  ['사랑','설레','좋아','봄','꽃','두근','너와','고백','웃','첫'],
+  ['괜찮','위로','쉬어','힘들','버텨','따뜻','토닥','오늘도','지친','품'],
+  ['여름','바다','파도','햇살','하늘','바람','청량','태양','휴가','파란'],
+  ['꿈','환상','구름','우주','신비','몽환','하늘 위','비밀','마법','은하'],
+  ['불','달려','뜨겁','폭군','전쟁','분노','싸움','강렬','심장','질주']];
+function guessMood(){
+  const t=($('title').value+' '+lyricText()); let best=-1,bs=0;
+  MOOD_KEYS.forEach((ks,i)=>{ const sc=ks.reduce((a,k)=>a+(t.split(k).length-1),0); if(sc>bs){bs=sc;best=i;} });
+  return best;
+}
+function alog(t, replace){ const l=$('autoLog'); l.hidden=false; if(replace){ const a=l.textContent.split('\n'); a[a.length-1]=t; l.textContent=a.join('\n'); } else l.textContent+=(l.textContent?'\n':'')+t; }
+$('autoBtn').onclick=async()=>{
+  if(autoRunning) return;
+  if(!buf){ $('audioInfo').textContent='먼저 위의 "mp3 고르기"로 음원을 넣어 주세요.'; $('drop').scrollIntoView({behavior:'smooth',block:'center'}); return; }
+  autoRunning=true; $('autoBtn').disabled=true; $('autoLog').textContent='';
+  try{ ctx().resume(); }catch(e){}
+  try{
+    // 1. 구간
+    if(!$('title').value.trim()) $('title').value='새 곡';
+    if(bestStart!=null && parseT($('start').value)===0){ $('hiBtn').onclick(); alog(`✓ 구간: 가장 센 부분 ${$('start').value}~${$('end').value}`); }
+    else alog(`✓ 구간: ${$('start').value}~${$('end').value} (직접 정한 구간 유지)`);
+    // 2. AI 기획
+    alog('… AI가 분위기·그림·게시글을 기획하는 중');
+    const moods=MOODS.map((m,i)=>`${i}:${m[0]}`).join(', ');
+    let plan=null;
+    try{
+      const txt=await ai([
+        {role:'system',content:'너는 AI로 만든 노래를 인스타그램 릴스로 소개하는 한국어 콘텐츠 편집자이자 아트 디렉터다. 규칙: 곡 제목과 가사를 바꾸지 않는다. 과장된 홍보, 이모지 남용(최대 1개), 반응 유도를 하지 않는다. 노래 이야기를 올린 사람의 실제 경험이라고 쓰지 않는다. AI 보컬을 본인이 부른 것처럼 쓰지 않는다. 감성 버전 끝에는 "AI로 만든 곡입니다." 한 줄을 넣는다. JSON 객체 하나만 출력한다.'},
+        {role:'user',content:`곡 제목: ${$('title').value.trim()}\n계정명: ${$('artist').value.trim()||'(없음)'}\n장르: ${$('genre').value.trim()||'(모름)'}\n가사:\n${lyricText()||'(없음, 제목으로 추측)'}\n\n분위기 번호 목록: ${moods}\n형식: {"mood":번호,"image_prompt":"곡에 어울리는 세로 9:16 배경 그림 영어 프롬프트, 사람 얼굴 클로즈업과 글자는 넣지 말 것, 40단어 이내","hook":"영상 상단에 띄울 한국어 홍보 문구 15자 이내","short":"1~2줄 짧은 게시글","emotional":"3~6줄 감성 게시글","hashtags":["6~8개, #AI음악 포함"]}`}
+      ], {set textContent(v){ alog('… '+v, true); }}, true);
+      plan=JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}')+1));
+    }catch(e){ alog('! 무료 AI가 응답하지 않아 가사·제목 키워드로 기획합니다', true); }
+    if(plan && Number.isInteger(+plan.mood) && MOODS[+plan.mood]) $('mood').value=String(+plan.mood);
+    else { const g=guessMood(); if(g>=0) $('mood').value=String(g); }
+    if(plan && plan.image_prompt) $('prompt').value=String(plan.image_prompt).slice(0,400)+', vertical composition, no text, no letters, no watermark'; else suggest();
+    if(plan && plan.hook && !$('hook').value.trim()) $('hook').value=String(plan.hook).slice(0,30);
+    if(plan && plan.short && plan.emotional && Array.isArray(plan.hashtags)) showCaps(plan); else showCaps(templateCaps());
+    save();
+    alog(`✓ 기획: 분위기 "${MOODS[+$('mood').value][0]}", 게시글·해시태그 ${plan?'AI 작성':'기본 틀'}`, true);
+    alog('… 그림 준비');
+    // 3. 그림
+    let ok=false;
+    for(let i=0;i<3&&!ok;i++){
+      while(Date.now()<cooldownUntil){ alog(`… 그림 생성 대기 ${Math.ceil((cooldownUntil-Date.now())/1000)}초`, true); await new Promise(r=>setTimeout(r,1000)); }
+      alog('… 그림 만드는 중 (10~40초)', true);
+      const n=imgs.length; await $('genBtn').onclick(); ok=imgs.length>n;
+      if(!ok) await new Promise(r=>setTimeout(r,1500));
+      ok=ok||imgs.length>n;
+    }
+    if(!ok && !img) throw new Error('그림을 만들지 못했습니다. 3번 칸에서 직접 그림을 넣고 "영상 만들기"를 눌러 주세요.');
+    alog(ok?'✓ 그림 완성':'! 새 그림 실패, 기존 그림 사용', true);
+    // 4. 영상
+    alog('… 영상 녹화 중 (구간 길이만큼 걸립니다, 화면을 켜 두세요)');
+    lastVideo=null;
+    await $('renderBtn').onclick();
+    if(!lastVideo) throw new Error('영상 만들기가 끝나지 않았습니다.');
+    alog(`✓ 영상 완성 (${lastVideo.ext}, ${(lastVideo.blob.size/1048576).toFixed(1)}MB)`, true);
+    // 5. 게시 확인
+    if(igUser && !$('igBtn').disabled){ alog('→ 7번 칸에서 "게시하기"를 누르면 인스타에 올라갑니다.'); $('igBtn').onclick(); }
+    else alog('→ 5번 칸 아래에서 영상을 저장하거나, 7번 칸 연결 후 게시하세요.');
+  }catch(e){ alog('중단: '+e.message); }
+  finally{ autoRunning=false; $('autoBtn').disabled=false; }
+};
+let resetArm=0;
+$('resetBtn').onclick=()=>{
+  if(Date.now()-resetArm>4000){ resetArm=Date.now(); $('resetBtn').textContent='한 번 더 누르면 초기화'; setTimeout(()=>{ if(Date.now()-resetArm>=4000) $('resetBtn').textContent='초기화'; },4100); return; }
+  try{ localStorage.removeItem('reelsMaker'); }catch(e){}
+  ['title','artist','genre','prompt','lyrics','hook'].forEach(k=>$(k).value=''); $('start').value='0:00'; $('end').value='0:30'; $('mood').value='0';
+  stop(); location.replace(location.pathname+'?r='+Date.now());
+};
+
+/* ---------- AI (Pollinations 텍스트, 무료 45초 간격) ---------- */
+let aiBusy=Promise.resolve();
+function ai(messages, statusEl, json){
+  const job=aiBusy.then(()=>aiRun(messages,statusEl,json)); aiBusy=job.catch(()=>{}); return job;
+}
+async function aiRun(messages, statusEl, json){
+  for(let attempt=0; attempt<3; attempt++){
+    statusEl.textContent='AI에게 묻는 중…';
+    const body={model:'openai-fast', messages}; if(json) body.response_format={type:'json_object'};
+    let r;
+    try{ r=await fetch('https://text.pollinations.ai/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+    catch(e){ throw new Error('인터넷 연결 확인 필요'); }
+    const t=await r.text();
+    if(r.ok){ try{ return JSON.parse(t).choices[0].message.content.trim(); }catch(e){ throw new Error('응답 형식 오류'); } }
+    const m=t.match(/after (\d+)s/i);
+    if(r.status===402||r.status===429||m){
+      let w=+(m&&m[1])||45;
+      while(w>0){ statusEl.textContent=`무료 사용 간격 때문에 ${w}초 기다린 뒤 자동으로 다시 요청합니다…`; await new Promise(x=>setTimeout(x,1000)); w--; }
+      continue;
+    }
+    throw new Error('AI 응답 오류 '+r.status);
+  }
+  throw new Error('AI가 계속 바쁩니다');
+}
+
+/* ---------- 음원 평가 ---------- */
+let bestStart=null;
+function analyze(b){
+  const sr=b.sampleRate, n=b.length, L=b.getChannelData(0), Rr=b.numberOfChannels>1?b.getChannelData(1):L;
+  const hop=Math.round(sr*0.1), F=Math.floor(n/hop), ms=new Float64Array(F);
+  let peak=0, clip=0, sxy=0, sxx=0, syy=0;
+  for(let f=0; f<F; f++){
+    let acc=0; const o=f*hop;
+    for(let i=o; i<o+hop; i++){
+      const l=L[i], r=Rr[i], v=(l+r)/2; acc+=v*v;
+      const al=l<0?-l:l, ar=r<0?-r:r; if(al>peak) peak=al; if(ar>peak) peak=ar; if(al>=0.999||ar>=0.999) clip++;
+      if((i&3)===0){ sxy+=l*r; sxx+=l*l; syy+=r*r; }
+    }
+    ms[f]=acc/hop;
+  }
+  const db=Array.from(ms, v=>10*Math.log10(v+1e-12));
+  // 대략적 LUFS (K-가중 없음): 절대 게이트 -70, 상대 게이트 -10
+  let g=[]; for(let f=0;f<F;f++) if(db[f]>-70) g.push(ms[f]);
+  let mean=g.reduce((x,y)=>x+y,0)/Math.max(1,g.length); const rel=10*Math.log10(mean+1e-12)-10;
+  g=[]; for(let f=0;f<F;f++) if(db[f]>rel) g.push(ms[f]);
+  mean=g.reduce((x,y)=>x+y,0)/Math.max(1,g.length);
+  const lufs=10*Math.log10(mean+1e-12)-0.691+3.01;
+  const peakDb=20*Math.log10(peak+1e-12), crest=peakDb-(10*Math.log10(mean+1e-12)+3.01);
+  let lead=0; while(lead<F && db[lead]<-50) lead++;
+  let tail=0; while(tail<F && db[F-1-tail]<-50) tail++;
+  // 1초 평균
+  const sm=db.map((_,f)=>{ let s=0,c=0; for(let k=Math.max(0,f-5);k<Math.min(F,f+5);k++){s+=ms[k];c++;} return 10*Math.log10(s/c+1e-12); });
+  const act=sm.filter(v=>v>-50).sort((x,y)=>x-y), pct=q=>act.length?act[Math.min(act.length-1,Math.floor(q*act.length))]:-60;
+  const loud=pct(0.8); let hook=sm.findIndex(v=>v>=loud-3); hook=hook<0?F:hook;
+  const movement=pct(0.9)-pct(0.2);
+  // 에너지가 가장 큰 구간 (30초 또는 곡 길이)
+  const win=Math.min(F, 300), pre=new Float64Array(F+1); for(let f=0;f<F;f++) pre[f+1]=pre[f]+ms[f];
+  let bi=0,bv=-1; for(let f=0;f+win<=F;f++){ const v=pre[f+win]-pre[f]; if(v>bv){bv=v;bi=f;} }
+  const corr = b.numberOfChannels>1 ? sxy/Math.sqrt(sxx*syy+1e-12) : 1;
+  // 템포 추정
+  const fh=512, E=Math.floor(Math.min(n, sr*60)/fh), env=new Float32Array(E); let prev=0;
+  const s0=Math.max(0, Math.floor(bi*hop)); 
+  for(let e=0;e<E;e++){ let a=0; const o=s0+e*fh; if(o+fh>n) break; for(let i=o;i<o+fh;i++){ const v=L[i]; a+=v*v; } const d=a-prev; env[e]=d>0?d:0; prev=a; }
+  const fps=sr/fh; let bestLag=0, bestC=-1;
+  for(let bpm=70; bpm<=180; bpm+=0.5){ const lag=fps*60/bpm; const li=Math.floor(lag), fr=lag-li; let c=0; for(let e=0;e+li+1<E;e++) c+=env[e]*(env[e+li]*(1-fr)+env[e+li+1]*fr); c/=Math.max(1,E-li); if(c>bestC){bestC=c;bestLag=bpm;} }
+  return {dur:b.duration, lufs, peakDb, clip, crest, lead:lead*0.1, tail:tail*0.1, hook:hook*0.1, movement, corr, mono:b.numberOfChannels<2||corr>0.98, best:bi*0.1, bpm:bestLag};
+}
+function scoreOf(a){
+  const cl=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const dist=(v,lo,hi)=>v<lo?lo-v:v>hi?v-hi:0;
+  const items=[
+    ['음량', 20, cl(20-3*dist(a.lufs,-14,-8),0,20), `약 ${a.lufs.toFixed(1)} LUFS`],
+    ['클리핑·피크', 15, cl(15-(a.clip>10?Math.log10(a.clip)*4:0)-(a.peakDb>-0.1?3:0),0,15), a.clip>10?`깨짐 의심 ${a.clip}곳`:`최대 ${a.peakDb.toFixed(1)} dB`],
+    ['다이내믹', 15, cl(15-2*dist(a.crest,8,14),0,15), `피크 대비 ${a.crest.toFixed(1)} dB`],
+    ['도입 속도', 20, a.hook<=3?20:a.hook<=8?16:a.hook<=15?10:a.hook<=25?5:2, `본격 시작 ${fmtT(a.hook)}`],
+    ['앞뒤 무음', 10, cl(10-4*Math.max(0,a.lead-0.5)-Math.max(0,a.tail-3),0,10), `앞 ${a.lead.toFixed(1)}초 · 뒤 ${a.tail.toFixed(1)}초`],
+    ['스테레오', 10, a.mono?5:a.corr<0.1?3:10, a.mono?'모노에 가까움':`좌우 상관 ${a.corr.toFixed(2)}`],
+    ['곡 구성 변화', 10, cl(10-4*dist(a.movement,3,12),0,10), `세기 변화 ${a.movement.toFixed(1)} dB`],
+  ];
+  return {items, total:Math.round(items.reduce((s,x)=>s+x[2],0))};
+}
+async function rate(fname){
+  if(!buf) return;
+  $('rateBox').hidden=false; $('rateTotal').firstChild.textContent='…'; $('rateAI').textContent='분석 중…';
+  await new Promise(r=>setTimeout(r,30));
+  const a=analyze(buf), s=scoreOf(a); bestStart=a.best;
+  $('rateTotal').firstChild.textContent=s.total;
+  $('rateLabel').textContent = s.total>=85?'바로 올려도 좋은 상태':s.total>=70?'괜찮음, 몇 가지만 손보면 좋음':s.total>=55?'손볼 곳이 보임':'업로드 전 수정 권장';
+  $('rateSub').innerHTML=s.items.map(x=>`<span>${x[0]}</span><span class="m"><i style="width:${(x[2]/x[1]*100).toFixed(0)}%"></i></span><span class="v">${Math.round(x[2])}/${x[1]}</span>`).join('');
+  $('rateFacts').textContent=s.items.map(x=>x[0]+': '+x[3]).join(' · ')+` · 템포 추정 약 ${Math.round(a.bpm)} BPM · 에너지가 가장 큰 구간 ${fmtT(a.best)}부터`;
+  $('hiBtn').textContent=`추천 구간 적용 (${fmtT(a.best)}부터)`;
+  try{
+    const txt=await ai([
+      {role:'system',content:'너는 냉정하고 솔직한 음악 프로듀서다. 너는 이 곡을 듣지 못했고, 브라우저가 측정한 수치와 가사만 볼 수 있다. 들은 척하지 말고, 보컬·악기·멜로디처럼 수치로 알 수 없는 것은 단정하지 마라. 한국어로 5줄 이내, 각 줄은 "· "로 시작. 강점 1개, 약점 1~2개, 릴스용 구간 조언 1개, 개선 팁 1개.'},
+      {role:'user',content:`곡 제목: ${$('title').value.trim()||fname}\n측정 점수: ${s.total}/100\n${s.items.map(x=>`${x[0]} ${Math.round(x[2])}/${x[1]} (${x[3]})`).join('\n')}\n곡 길이 ${fmtT(a.dur)}, 템포 추정 ${Math.round(a.bpm)} BPM, 가장 센 30초 구간 ${fmtT(a.best)}부터\n가사:\n${lyricText()||'(아직 입력 안 함)'}`}
+    ], $('rateAI'));
+    $('rateAI').textContent=txt;
+  }catch(e){ $('rateAI').textContent='AI 코멘트를 받지 못했습니다 ('+e.message+'). 점수와 수치는 위에 그대로 있습니다.'; }
+}
+$('hiBtn').onclick=()=>{ if(bestStart==null||!buf) return; const [a,b]=range(); const len=b-a; $('start').value=fmtT(bestStart); $('end').value=fmtT(Math.min(buf.duration,bestStart+len)); save(); updLen(); draw(0); };
 $('copyBtn').onclick=async()=>{ try{ await navigator.clipboard.writeText($('final').innerText); $('copyBtn').textContent='복사됨'; setTimeout(()=>$('copyBtn').textContent='최종본 복사',1500);}catch(e){ $('copyBtn').textContent='복사 실패: 직접 선택해 복사하세요'; } };
 
 document.fonts.ready.then(()=>{ draw(0); drawWave(); });
