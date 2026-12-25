@@ -375,6 +375,7 @@ async function gemImage(prompt){
         return URL.createObjectURL(new Blob([u],{type:d.mimeType||d.mime_type||'image/png'}));
       }
       const msg=(j.error&&j.error.message)||('오류 '+r.status); lastErr=msg;
+      if(/prepayment|credits are depleted|billing/i.test(msg)) throw new Error('제미나이 선불 크레딧이 없습니다. Google AI Studio → 프로젝트 → 결제(Billing)에서 크레딧을 충전해야 그림을 만들 수 있습니다. (키는 정상입니다)');
       if(r.status===400 && /key/i.test(msg)) throw new Error('제미나이 키가 올바르지 않습니다.');
       if(r.status===429) throw new Error('사용 한도 초과 또는 결제 미설정: '+msg.slice(0,120));
       if(r.status===403) throw new Error('권한 없음(결제 계정 연결 필요할 수 있음): '+msg.slice(0,120));
